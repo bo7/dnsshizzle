@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  dnsapp:
+    build: .
+    container_name: dnsapp
+    ports:
+      - "1901:5001"  # Map host port 1901 to container port 5001
+    volumes:
+      - ./data:/app/data          # Persist database
+      - ./logs:/app/logs          # Persist logs
+      - ./config:/app/config      # Config with API token
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin

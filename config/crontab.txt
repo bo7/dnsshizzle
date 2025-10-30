@@ -1,0 +1,26 @@
+# DNS Pattern Analysis - Cron Job Configuration
+#
+# Installation Instructions:
+# 1. Edit this file and adjust paths if needed
+# 2. Install: crontab -u b07 /var/www/dnspattern/config/crontab.txt
+# 3. Verify: crontab -l
+#
+# Timezone: CET/CEST (Europe/Berlin)
+# User: b07
+
+# Set shell and path
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+PYTHONPATH=/var/www/dnspattern/scripts
+
+# Data Collection - Every 10 minutes
+*/10 * * * * cd /var/www/dnspattern && /usr/bin/python3 /var/www/dnspattern/scripts/collect_dns_data.py >> /var/www/dnspattern/logs/cron.log 2>&1
+
+# Daily Cleanup - 2:00 AM CET
+0 2 * * * cd /var/www/dnspattern && /usr/bin/python3 /var/www/dnspattern/scripts/cleanup_retention.py >> /var/www/dnspattern/logs/cleanup.log 2>&1
+
+# Weekly Analysis Report - Monday 9:00 AM CET
+0 9 * * 1 cd /var/www/dnspattern && /usr/bin/python3 /var/www/dnspattern/scripts/generate_report.py >> /var/www/dnspattern/logs/reports.log 2>&1
+
+# Health Check - Every hour (monitor last successful collection)
+0 * * * * cd /var/www/dnspattern && /usr/bin/python3 /var/www/dnspattern/scripts/health_check.py >> /var/www/dnspattern/logs/health.log 2>&1

@@ -1,0 +1,37 @@
+# DNS Pattern Analysis - Configuration Template
+# Copy this file to config.yaml and fill in your actual credentials
+
+database:
+  path: "/app/data/dnspattern.db"  # Use /app/data/ for Docker, or local path for manual deployment
+
+api:
+  base_url: "analytics.controld.com"
+
+  # IMPORTANT: Replace with YOUR credentials from ControlD
+  endpoint_id: "your_endpoint_id_here"  # Get from: Services → Resolvers → Click your resolver → Copy Endpoint ID
+  access_token: "your_access_token_here"  # Get from: Account → API & Integrations → Generate API Token
+
+  # Optional: Adjust these settings if needed
+  timeout: 30  # API request timeout in seconds
+  retry_attempts: 3  # Number of retry attempts on failure
+  retry_backoff: 2  # Exponential backoff multiplier
+
+# Analysis Configuration
+analysis:
+  # Keywords for detecting unknown chat tools (subdomain-level matching)
+  unknown_keywords:
+    - "chat"
+    - "message"
+    - "messenger"
+    - "talk"
+    - "call"
+    - "meet"
+    - "video"
+    - "conference"
+
+  # Minimum occurrences to flag as potential unknown chat tool
+  min_occurrences_unknown: 5
+
+# Data Retention
+retention:
+  days: 90  # Keep DNS logs for 90 days (adjust as needed)

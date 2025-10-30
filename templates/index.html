@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>DNS Pattern Analysis - Live Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .last-updated {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-meta {
+            color: #999;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #333;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        tr:hover {
+            background: #f9f9f9;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-known {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .badge-unknown {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .active-marker {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .active-marker.active {
+            background: #4caf50;
+        }
+
+        .active-marker.passive {
+            background: #9e9e9e;
+        }
+
+        .privacy-indicator {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+
+        .privacy-indicator strong {
+            color: #856404;
+        }
+
+        .insights-list {
+            list-style: none;
+            margin-top: 15px;
+        }
+
+        .insights-list li {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f8f9fa;
+            border-left: 3px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .domain-list {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            float: right;
+        }
+
+        .refresh-btn:hover {
+            background: #5568d3;
+        }
+
+        .device-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .device-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .device-id {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .device-stat {
+            font-size: 13px;
+            color: #666;
+            margin: 5px 0;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+            margin-top: 20px;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>DNS Pattern Analysis Dashboard</h1>
+            <p class="last-updated">
+                Last updated: {{ summary.last_seen or 'No data yet' }}
+                <button class="refresh-btn" onclick="location.reload()">↻ Refresh</button>
+            </p>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">{{ summary.total_queries }}</div>
+                <div class="stat-label">Total DNS Queries</div>
+                <div class="stat-meta">Since {{ summary.first_seen }}</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-value">{{ summary.unique_domains }}</div>
+                <div class="stat-label">Unique Domains</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-value">{{ summary.devices }}</div>
+                <div class="stat-label">Active Devices</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-value">{{ platforms|length }}</div>
+                <div class="stat-label">Chat Platforms Detected</div>
+            </div>
+        </div>
+
+        <!-- Activity Charts -->
+        <div class="chart-container">
+            <h2 class="section-title">Activity - Last 24 Hours</h2>
+            <p style="margin: 10px 0 0 0; color: #666;">Real-time messaging and communication activity</p>
+            <div class="chart-wrapper">
+                <canvas id="mainPlatformsChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h2 class="section-title">Facebook Messenger Breakdown - Last 24 Hours</h2>
+            <p style="margin: 10px 0 0 0; color: #666;">Messages, calls, and E2EE activity</p>
+            <div class="chart-wrapper">
+                <canvas id="messengerBreakdownChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h2 class="section-title">App "Rauschen" - Background Overhead vs User Activity</h2>
+            <p style="margin: 10px 0 0 0; color: #666;"><strong>Last 7 days</strong> | Shows how much these apps "call home" with background maintenance vs actual user activity</p>
+            <div class="chart-wrapper">
+                <canvas id="overheadChart"></canvas>
+            </div>
+            <div id="overheadSummary" style="margin-top: 20px;"></div>
+        </div>
+
+        <div class="chart-container">
+            <h2 class="section-title">WhatsApp Activity with Call Detection (10-min intervals)</h2>
+            <p style="margin: 10px 0 0 0; color: #666;"><strong>Device 1dsb6pap9o0</strong> | <span style="color: rgb(255, 59, 48);">●</span> Calls detected via clustering | <span style="color: rgb(255, 149, 0);">●</span> Photos/Media | <span style="color: rgb(37, 211, 102);">●</span> Messaging</p>
+            <div class="chart-wrapper">
+                <canvas id="whatsappChart"></canvas>
+            </div>
+            <div id="whatsappSummary" style="margin-top: 20px;"></div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Chat Platforms</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Platform</th>
+                        <th>Category</th>
+                        <th>Query Count</th>
+                        <th>Devices</th>
+                        <th>First Seen</th>
+                        <th>Last Seen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for platform in platforms %}
+                    <tr>
+                        <td><strong>{{ platform.tool_name }}</strong></td>
+                        <td>
+                            <span class="badge badge-{{ platform.tool_category }}">
+                                {{ platform.tool_category }}
+                            </span>
+                        </td>
+                        <td>{{ platform.query_count }}</td>
+                        <td>{{ platform.device_count }}</td>
+                        <td>{{ platform.first_seen or 'N/A' }}</td>
+                        <td>{{ platform.last_seen or 'N/A' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Facebook Ecosystem Analysis</h2>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value">{{ facebook.total_queries }}</div>
+                    <div class="stat-label">Total Facebook Queries</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-value">{{ facebook.active_chat_count }}</div>
+                    <div class="stat-label">Active Chat Indicators</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-value">{{ facebook.passive_load_count }}</div>
+                    <div class="stat-label">Passive Loading</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-value">
+                        {{ facebook.usage_summary.chat_activity.replace('_', ' ').title() }}
+                    </div>
+                    <div class="stat-label">Activity Level</div>
+                </div>
+            </div>
+
+            {% if facebook.privacy_analysis.privacy_features_detected %}
+            <div class="privacy-indicator">
+                <strong>Privacy Features Detected</strong>
+                <ul class="insights-list">
+                    {% for indicator in facebook.privacy_analysis.indicators %}
+                    <li>{{ indicator }}</li>
+                    {% endfor %}
+                </ul>
+
+                {% if facebook.privacy_analysis.device_ips %}
+                <div style="margin-top: 15px;">
+                    <strong>Source IP Details:</strong>
+                    {% for device_id, ips in facebook.privacy_analysis.device_ips.items() %}
+                    <div style="margin: 10px 0; padding: 10px; background: white; border-radius: 4px;">
+                        <strong>Device {{ device_id }}:</strong> {{ ips|length }} IPs<br>
+                        <span style="font-family: monospace; font-size: 12px; color: #666;">
+                            {{ ips|join(', ') }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">Key Insights</h3>
+            <ul class="insights-list">
+                {% for insight in facebook.usage_summary.insights %}
+                <li>{{ insight }}</li>
+                {% endfor %}
+            </ul>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">Service Breakdown</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Platform Type</th>
+                        <th>Query Count</th>
+                        <th>Activity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for service, platforms_dict in facebook.service_breakdown.items() %}
+                        {% for platform, count in platforms_dict.items() %}
+                        <tr>
+                            <td>{{ service.replace('_', ' ').title() }}</td>
+                            <td>{{ platform.title() }}</td>
+                            <td>{{ count }}</td>
+                            <td>
+                                {% if 'chat' in platform or 'ios' in platform or 'web' in platform %}
+                                <span class="active-marker active"></span> Active
+                                {% else %}
+                                <span class="active-marker passive"></span> Passive
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">Top Domains</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Domain</th>
+                        <th>Query Count</th>
+                        <th>Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set active_domains = facebook.active_indicators|map(attribute='domain')|list %}
+                    {% for domain, count in facebook.domain_counts.items()|sort(attribute='1', reverse=True) %}
+                    {% if loop.index <= 10 %}
+                    <tr>
+                        <td class="domain-list">{{ domain }}</td>
+                        <td>{{ count }}</td>
+                        <td>
+                            {% if domain in active_domains %}
+                            <span class="active-marker active"></span> Active Chat
+                            {% else %}
+                            <span class="active-marker passive"></span> Passive Load
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Web Login Detection</h2>
+            <p style="margin-bottom: 20px; color: #666;">
+                Detects web-based Messenger logins by analyzing DNS query patterns (4-step verification)
+            </p>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value">{{ web_logins.analysis.total_sessions }}</div>
+                    <div class="stat-label">Total Login Sequences</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-value">{{ web_logins.analysis.confirmed_logins }}</div>
+                    <div class="stat-label">Confirmed Web Logins</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-value">{{ web_logins.analysis.high_confidence }}</div>
+                    <div class="stat-label">High Confidence</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-value">{{ web_logins.analysis.success_rate }}</div>
+                    <div class="stat-label">Success Rate</div>
+                </div>
+            </div>
+
+            {% if web_logins.analysis.by_platform %}
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">By Platform</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Platform</th>
+                        <th>Login Sessions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for platform, count in web_logins.analysis.by_platform.items() %}
+                    <tr>
+                        <td>{{ platform }}</td>
+                        <td>{{ count }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">Detected Login Sessions</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Device</th>
+                        <th>Step 1</th>
+                        <th>Step 2</th>
+                        <th>Step 3</th>
+                        <th>Step 4</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for session in web_logins.login_sessions %}
+                    <tr>
+                        <td style="font-size: 11px;">{{ session.start_time }}</td>
+                        <td style="font-size: 11px;">{{ session.device_id[:8] }}...</td>
+                        <td>{% if session.step_1 %}✓{% else %}✗{% endif %}</td>
+                        <td>{% if session.step_2 %}✓{% else %}✗{% endif %}</td>
+                        <td>{% if session.step_3 %}✓{% else %}✗{% endif %}</td>
+                        <td>{% if session.step_4 %}✓{% else %}✗{% endif %}</td>
+                        <td>
+                            {% if session.confidence == 'confirmed' %}
+                            <span style="color: #4caf50; font-weight: bold;">CONFIRMED</span>
+                            {% elif session.confidence == 'high' %}
+                            <span style="color: #ff9800;">HIGH</span>
+                            {% elif session.confidence == 'medium' %}
+                            <span style="color: #2196f3;">MEDIUM</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top: 20px; padding: 15px; background: #e3f2fd; border-left: 4px solid #2196f3; border-radius: 4px;">
+                <strong>4-Step Login Pattern:</strong>
+                <ol style="margin-top: 10px; margin-left: 20px; line-height: 1.8;">
+                    <li><strong>Step 1:</strong> web.facebook.com or messenger.com → Browser opened</li>
+                    <li><strong>Step 2:</strong> graph.facebook.com or graph.instagram.com → Login confirmed</li>
+                    <li><strong>Step 3:</strong> mqtt.c10r.facebook.com → Active chat connection</li>
+                    <li><strong>Step 4:</strong> z-p*.facebook.com or chat-e2ee*.facebook.com → E2EE chat = logged in</li>
+                </ol>
+                <p style="margin-top: 10px; font-style: italic; color: #666;">
+                    All 4 steps = <strong>Confirmed web login</strong> (you don't see the password, but you see proof of logged-in session)
+                </p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Web Login Session Report</h2>
+            <p style="margin-bottom: 20px; color: #666;">
+                Confirmed web-based Messenger login sessions detected in the last 7 days
+            </p>
+
+            {% if web_logins.session_report and web_logins.session_report|length > 0 %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Start Time</th>
+                        <th>End Time</th>
+                        <th>Chat Duration (min)</th>
+                        <th>Device</th>
+                        <th>z-p* Queries</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in web_logins.session_report %}
+                    <tr>
+                        <td>{{ entry.date }}</td>
+                        <td>{{ entry.start_time }}</td>
+                        <td>{{ entry.end_time }}</td>
+                        <td>{{ entry.duration_min }}</td>
+                        <td><code>{{ entry.device }}</code></td>
+                        <td>{{ entry.z_p_count }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p style="color: #666; font-style: italic;">No confirmed web login sessions detected in the last 7 days</p>
+            {% endif %}
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Facebook/Meta Server Purpose Guide</h2>
+            <p style="margin-bottom: 20px; color: #666;">
+                Comprehensive guide to what each Facebook/Meta/Instagram server is used for
+            </p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Domain/Server</th>
+                        <th>Service</th>
+                        <th>Purpose</th>
+                        <th>Activity Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="domain-list">web.facebook.com</td>
+                        <td>Facebook Web</td>
+                        <td>Main Facebook website accessed via browser</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">messenger.com</td>
+                        <td>Messenger Web</td>
+                        <td>Standalone Messenger web interface</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">graph.facebook.com</td>
+                        <td>Facebook Graph API</td>
+                        <td>API for data/user authentication - indicates login confirmed</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">graph.instagram.com</td>
+                        <td>Instagram Graph API</td>
+                        <td>Instagram API for data/authentication - indicates login</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">mqtt.c10r.facebook.com</td>
+                        <td>Messenger Real-time</td>
+                        <td>Persistent chat connection for instant messaging (primary)</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">mqtt-mini.facebook.com</td>
+                        <td>Messenger Mobile</td>
+                        <td>Mobile Messenger chat connection (lightweight)</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">edge-mqtt.facebook.com</td>
+                        <td>Messenger Edge</td>
+                        <td>Edge server chat connection for better performance</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">z-p*.facebook.com</td>
+                        <td>Regional Chat</td>
+                        <td>Regional MQTT servers (e.g. z-p42) for localized chat</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">chat-e2ee.facebook.com</td>
+                        <td>E2EE Chat</td>
+                        <td>End-to-end encrypted chat connections - proves logged in</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">chat-e2ee-ig.facebook.com</td>
+                        <td>Instagram E2EE</td>
+                        <td>Instagram DM end-to-end encrypted conversations</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">z-p42-chat-e2ee-ig.facebook.com</td>
+                        <td>Instagram Regional E2EE</td>
+                        <td>Regional Instagram E2EE chat - specific conversation opened</td>
+                        <td><span class="active-marker active"></span> Active Chat</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">static.xx.fbcdn.net</td>
+                        <td>CDN Static Assets</td>
+                        <td>Images, CSS, JavaScript, fonts - passive background loading</td>
+                        <td><span class="active-marker passive"></span> Passive</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">scontent.*.fna.fbcdn.net</td>
+                        <td>CDN User Content</td>
+                        <td>User-uploaded images, videos, profile pictures</td>
+                        <td><span class="active-marker passive"></span> Passive</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">video.*.fbcdn.net</td>
+                        <td>CDN Video</td>
+                        <td>Video streaming content delivery</td>
+                        <td><span class="active-marker passive"></span> Passive</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">edge-chat.facebook.com</td>
+                        <td>Chat API</td>
+                        <td>Chat API endpoint for messaging functionality</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">api.facebook.com</td>
+                        <td>General API</td>
+                        <td>General Facebook API for various operations</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">connect.facebook.net</td>
+                        <td>Social Plugins</td>
+                        <td>Facebook Connect/Login buttons on third-party sites</td>
+                        <td><span class="active-marker passive"></span> Passive</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">b-graph.facebook.com</td>
+                        <td>Backup Graph API</td>
+                        <td>Backup/secondary Graph API endpoint</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">upload.facebook.com</td>
+                        <td>File Upload</td>
+                        <td>Uploading photos, videos, and files</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">rupload.facebook.com</td>
+                        <td>Resumable Upload</td>
+                        <td>Large file uploads with resume capability</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">payments-graph.facebook.com</td>
+                        <td>Payments API</td>
+                        <td>Payment processing and financial transactions</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">pixel.facebook.com</td>
+                        <td>Analytics Pixel</td>
+                        <td>Tracking pixel for advertising and analytics</td>
+                        <td><span class="active-marker passive"></span> Passive</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">m.facebook.com</td>
+                        <td>Mobile Web</td>
+                        <td>Mobile-optimized Facebook website</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">instagram.com</td>
+                        <td>Instagram Main</td>
+                        <td>Main Instagram website and app traffic</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                    <tr>
+                        <td class="domain-list">i.instagram.com</td>
+                        <td>Instagram API</td>
+                        <td>Instagram API for app functionality</td>
+                        <td><span class="active-marker active"></span> Active</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="margin-top: 20px; padding: 15px; background: #fff3e0; border-left: 4px solid #ff9800; border-radius: 4px;">
+                <strong>Legend:</strong>
+                <ul style="margin-top: 10px; margin-left: 20px; line-height: 1.8;">
+                    <li><span class="active-marker active"></span> <strong>Active:</strong> User is actively interacting (chat, browsing, uploading)</li>
+                    <li><span class="active-marker passive"></span> <strong>Passive:</strong> Background loading (images, CDN, tracking)</li>
+                    <li><strong>MQTT domains:</strong> Indicate real-time chat connection = user is messaging</li>
+                    <li><strong>E2EE domains:</strong> End-to-end encrypted = private conversation active</li>
+                    <li><strong>Graph API:</strong> Authentication/data access = login confirmed</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Device Information</h2>
+            <div class="device-info">
+                {% for device in devices %}
+                <div class="device-card">
+                    <div class="device-id">Device: {{ device.device_id }}</div>
+                    <div class="device-stat">Total Queries: {{ device.total_queries }}</div>
+                    <div class="device-stat">Unique IPs: {{ device.ip_count }}</div>
+                    {% if device.ip_count > 2 %}
+                    <div class="device-stat" style="color: #f57c00;">
+                        Privacy features likely active
+                    </div>
+                    {% endif %}
+                    <div class="device-stat" style="margin-top: 10px; font-size: 11px;">
+                        First: {{ device.first_seen }}<br>
+                        Last: {{ device.last_seen }}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Fetch and render hourly activity charts
+        fetch('/api/hourly-stats')
+            .then(response => response.json())
+            .then(data => {
+                // Chart 1: Main platforms (WhatsApp, Signal, major ones)
+                const mainPlatforms = ['WhatsApp', 'Signal', 'Microsoft Teams', 'Telegram', 'Discord', 'Slack'];
+                const mainDatasets = data.datasets.filter(ds => mainPlatforms.includes(ds.label));
+
+                // Define colors for main platforms
+                const colorMap = {
+                    'WhatsApp': 'rgb(37, 211, 102)',
+                    'Signal': 'rgb(58, 134, 255)',
+                    'Microsoft Teams': 'rgb(91, 71, 182)',
+                    'Telegram': 'rgb(0, 136, 204)',
+                    'Discord': 'rgb(114, 137, 218)',
+                    'Slack': 'rgb(224, 30, 90)'
+                };
+
+                mainDatasets.forEach(ds => {
+                    const color = colorMap[ds.label] || 'rgb(102, 126, 234)';
+                    ds.borderColor = color;
+                    ds.backgroundColor = color.replace('rgb', 'rgba').replace(')', ', 0.1)');
+                    ds.tension = 0.4;
+                    ds.fill = true;
+                });
+
+                new Chart(document.getElementById('mainPlatformsChart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.labels.map(l => l.substring(11, 16)), // HH:MM format
+                        datasets: mainDatasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'DNS Queries'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Time (Hour)'
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Chart 2: Facebook Messenger breakdown
+                const messengerPlatforms = [
+                    'Facebook Messenger (Chat)',
+                    'Facebook Messenger (Voice/Video Call)',
+                    'Facebook Messenger (Message Gateway)',
+                    'Facebook Messenger (E2EE Chat)',
+                    'Instagram DM'
+                ];
+                const messengerDatasets = data.datasets.filter(ds => messengerPlatforms.includes(ds.label));
+
+                const messengerColorMap = {
+                    'Facebook Messenger (Chat)': 'rgb(0, 132, 255)',
+                    'Facebook Messenger (Voice/Video Call)': 'rgb(255, 59, 48)',
+                    'Facebook Messenger (Message Gateway)': 'rgb(88, 86, 214)',
+                    'Facebook Messenger (E2EE Chat)': 'rgb(255, 149, 0)',
+                    'Instagram DM': 'rgb(225, 48, 108)'
+                };
+
+                messengerDatasets.forEach(ds => {
+                    const color = messengerColorMap[ds.label] || 'rgb(102, 126, 234)';
+                    ds.borderColor = color;
+                    ds.backgroundColor = color.replace('rgb', 'rgba').replace(')', ', 0.1)');
+                    ds.tension = 0.4;
+                    ds.fill = true;
+                });
+
+                new Chart(document.getElementById('messengerBreakdownChart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.labels.map(l => l.substring(11, 16)), // HH:MM format
+                        datasets: messengerDatasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'DNS Queries'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Time (Hour)'
+                                }
+                            }
+                        }
+                    }
+                });
+            })
+            .catch(error => console.error('Error loading chart data:', error));
+
+        // Chart 3: Overhead Analysis - Background "Rauschen" vs User Activity
+        fetch('/api/overhead-analysis')
+            .then(response => response.json())
+            .then(data => {
+                const whatsapp = data.whatsapp;
+                const messenger = data.messenger;
+
+                // Create stacked bar chart data
+                const chartData = {
+                    labels: ['WhatsApp', 'Messenger'],
+                    datasets: [
+                        {
+                            label: 'User Activity (Content)',
+                            data: [whatsapp.content, messenger.content],
+                            backgroundColor: 'rgb(52, 199, 89)', // Green
+                            borderColor: 'rgb(52, 199, 89)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Background Overhead ("Rauschen")',
+                            data: [whatsapp.overhead, messenger.overhead],
+                            backgroundColor: 'rgb(255, 59, 48)', // Red
+                            borderColor: 'rgb(255, 59, 48)',
+                            borderWidth: 1
+                        }
+                    ]
+                };
+
+                new Chart(document.getElementById('overheadChart'), {
+                    type: 'bar',
+                    data: chartData,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const label = context.dataset.label || '';
+                                        const value = context.parsed.y;
+                                        const dataIndex = context.dataIndex;
+                                        const app = context.label;
+                                        const totalData = app === 'WhatsApp' ? whatsapp : messenger;
+                                        const percent = ((value / totalData.total) * 100).toFixed(1);
+                                        return `${label}: ${value} queries (${percent}%)`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                stacked: true,
+                                title: {
+                                    display: true,
+                                    text: 'App'
+                                }
+                            },
+                            y: {
+                                stacked: true,
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'DNS Queries (Last 7 Days)'
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Display summary with percentages
+                const summaryHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 14px;">
+                        <div style="background: rgba(52, 199, 89, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid rgb(52, 199, 89);">
+                            <h3 style="margin-top: 0; color: rgb(52, 199, 89);">WhatsApp</h3>
+                            <p><strong>User Activity:</strong> ${whatsapp.content} queries (${(100 - whatsapp.overhead_percent).toFixed(1)}%)</p>
+                            <p><strong>Background Overhead:</strong> ${whatsapp.overhead} queries (${whatsapp.overhead_percent}%)</p>
+                            <p><strong>Total:</strong> ${whatsapp.total} queries</p>
+                        </div>
+                        <div style="background: rgba(0, 122, 255, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid rgb(0, 122, 255);">
+                            <h3 style="margin-top: 0; color: rgb(0, 122, 255);">Messenger</h3>
+                            <p><strong>User Activity:</strong> ${messenger.content} queries (${(100 - messenger.overhead_percent).toFixed(1)}%)</p>
+                            <p><strong>Background Overhead:</strong> ${messenger.overhead} queries (${messenger.overhead_percent}%)</p>
+                            <p><strong>Total:</strong> ${messenger.total} queries</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('overheadSummary').innerHTML = summaryHTML;
+            })
+            .catch(error => console.error('Error loading overhead analysis:', error));
+
+        // Chart 4: WhatsApp User Actions with Call Detection
+        fetch('/api/whatsapp-analysis')
+            .then(response => response.json())
+            .then(data => {
+                const colorMap = {
+                    // User Actions with call detection
+                    'Messaging': 'rgb(37, 211, 102)',          // WhatsApp green
+                    'Voice/Video Calls': 'rgb(255, 59, 48)',   // Red (detected calls)
+                    'Photos/Media': 'rgb(255, 149, 0)',        // Orange (photos/voice msgs)
+                    'App Activity': 'rgb(52, 199, 89)',        // Light green
+                    'Other Activity': 'rgb(175, 82, 222)'      // Purple
+                };
+
+                data.datasets.forEach(ds => {
+                    const color = colorMap[ds.label] || 'rgb(156, 163, 175)';
+                    ds.borderColor = color;
+                    ds.backgroundColor = color.replace('rgb', 'rgba').replace(')', ', 0.1)');
+                    ds.tension = 0.4;
+                    ds.fill = true;
+                });
+
+                new Chart(document.getElementById('whatsappChart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.labels.map(l => l.substring(11, 16)), // HH:MM format
+                        datasets: data.datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: {
+                                    font: { size: 11 },
+                                    padding: 10
+                                }
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'DNS Queries'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Time (10-min intervals)'
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Display summary statistics
+                if (data.summary && data.summary.length > 0) {
+                    const summaryHtml = `
+                        <div style="background: #f9fafb; padding: 15px; border-radius: 8px; border-left: 4px solid rgb(37, 211, 102);">
+                            <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #374151;">Activity Summary (Last 24h)</h3>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                                ${data.summary.map(item => `
+                                    <div style="background: white; padding: 10px; border-radius: 6px;">
+                                        <div style="font-weight: 600; font-size: 13px; color: #1f2937;">${item.activity_type}</div>
+                                        <div style="font-size: 20px; font-weight: 700; color: ${colorMap[item.activity_type] || 'rgb(107, 114, 128)'}; margin: 5px 0;">
+                                            ${item.total_queries.toLocaleString()}
+                                        </div>
+                                        <div style="font-size: 11px; color: #6b7280;">${item.unique_domains} unique domains</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('whatsappSummary').innerHTML = summaryHtml;
+                }
+            })
+            .catch(error => console.error('Error loading WhatsApp chart data:', error));
+
+        // Auto-refresh every 10 minutes
+        setTimeout(() => location.reload(), 600000);
+    </script>
+</body>
+</html>
