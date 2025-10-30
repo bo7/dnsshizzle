@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent / 'scripts'))
 from config_manager import get_config
 from analyze_facebook import FacebookAnalyzer
 from detect_web_login import WebLoginDetector
+from analyze_google import GoogleAnalyzer
 
 app = Flask(__name__)
 
@@ -566,6 +567,54 @@ def get_overhead_analysis():
 def api_overhead_analysis():
     """API endpoint for overhead vs content analysis"""
     return jsonify(get_overhead_analysis())
+
+
+@app.route('/api/google-services')
+def api_google_services():
+    """API endpoint for Google services statistics"""
+    analyzer = GoogleAnalyzer(DB_PATH)
+    analyzer.connect()
+    try:
+        stats = analyzer.get_service_stats(days=7)
+        return jsonify({'services': stats})
+    finally:
+        analyzer.close()
+
+
+@app.route('/api/google-meet')
+def api_google_meet():
+    """API endpoint for Google Meet session detection"""
+    analyzer = GoogleAnalyzer(DB_PATH)
+    analyzer.connect()
+    try:
+        sessions = analyzer.detect_meet_sessions(days=7)
+        return jsonify({'sessions': sessions})
+    finally:
+        analyzer.close()
+
+
+@app.route('/api/youtube-usage')
+def api_youtube_usage():
+    """API endpoint for YouTube viewing patterns"""
+    analyzer = GoogleAnalyzer(DB_PATH)
+    analyzer.connect()
+    try:
+        patterns = analyzer.analyze_youtube_usage(days=7)
+        return jsonify({'patterns': patterns})
+    finally:
+        analyzer.close()
+
+
+@app.route('/api/google-background')
+def api_google_background():
+    """API endpoint for Google background activity"""
+    analyzer = GoogleAnalyzer(DB_PATH)
+    analyzer.connect()
+    try:
+        activity = analyzer.analyze_background_activity(days=7)
+        return jsonify({'activity': activity})
+    finally:
+        analyzer.close()
 
 
 if __name__ == '__main__':

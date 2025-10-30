@@ -232,6 +232,47 @@
             height: 400px;
             margin-top: 20px;
         }
+
+        .tabs {
+            display: flex;
+            background: white;
+            border-radius: 10px;
+            padding: 5px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            gap: 10px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px 30px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            color: #666;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            background: #f5f7fa;
+            color: #667eea;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: block;
+        }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
@@ -245,6 +286,12 @@
             </p>
         </header>
 
+        <div class="tabs">
+            <button class="tab active" onclick="switchView('main')">Overview</button>
+            <button class="tab" onclick="switchView('google')">Google Services</button>
+        </div>
+
+        <div id="main-view" class="view active">
         <div class="stats-grid">
             <div class="stat-card">
                 <div class="stat-value">{{ summary.total_queries }}</div>
@@ -1103,5 +1150,214 @@
         // Auto-refresh every 10 minutes
         setTimeout(() => location.reload(), 600000);
     </script>
+
+    </div> <!-- End main-view -->
+
+    <div id="google-view" class="view">
+        <div class="section">
+            <h2 class="section-title">Google Services Usage Statistics</h2>
+            <div id="googleServicesTable"></div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Google Meet Video Call Sessions</h2>
+            <div id="googleMeetTable"></div>
+        </div>
+
+        <div class="chart-container">
+            <h2 class="section-title">YouTube Viewing Patterns</h2>
+            <div class="chart-wrapper">
+                <canvas id="youtubeChart"></canvas>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Google Background Activity Analysis</h2>
+            <div id="googleBackgroundStats"></div>
+            <div class="chart-wrapper" style="margin-top: 20px;">
+                <canvas id="googleBackgroundChart"></canvas>
+            </div>
+        </div>
+    </div> <!-- End google-view -->
+
+    </div> <!-- End container -->
+
+    <script>
+        function switchView(viewName) {
+            // Hide all views
+            document.querySelectorAll('.view').forEach(view => {
+                view.classList.remove('active');
+            });
+
+            // Remove active from all tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Show selected view
+            document.getElementById(viewName + '-view').classList.add('active');
+
+            // Activate clicked tab
+            event.target.classList.add('active');
+
+            // Load Google data if switching to Google view
+            if (viewName === 'google') {
+                loadGoogleData();
+            }
+        }
+
+        function loadGoogleData() {
+            // Load Google Services Statistics
+            fetch('/api/google-services')
+                .then(response => response.json())
+                .then(data => {
+                    let html = '<table><thead><tr><th>Service</th><th>Queries</th><th>Devices</th><th>Active Days</th></tr></thead><tbody>';
+                    data.services.forEach(service => {
+                        html += `<tr>
+                            <td><strong>${service.service}</strong></td>
+                            <td>${service.query_count.toLocaleString()}</td>
+                            <td>${service.device_count}</td>
+                            <td>${service.active_days}</td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table>';
+                    document.getElementById('googleServicesTable').innerHTML = html;
+                });
+
+            // Load Google Meet Sessions
+            fetch('/api/google-meet')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.sessions.length > 0) {
+                        let html = '<table><thead><tr><th>Date</th><th>Device</th><th>Duration</th><th>Activity Type</th></tr></thead><tbody>';
+                        data.sessions.slice(0, 10).forEach(session => {
+                            const deviceShort = session.device_id.substring(0, 13);
+                            html += `<tr>
+                                <td>${session.date}</td>
+                                <td>${deviceShort}</td>
+                                <td>${session.duration_minutes} min</td>
+                                <td>${session.activity_type}</td>
+                            </tr>`;
+                        });
+                        html += '</tbody></table>';
+                        document.getElementById('googleMeetTable').innerHTML = html;
+                    } else {
+                        document.getElementById('googleMeetTable').innerHTML = '<p>No Google Meet sessions detected in the last 7 days.</p>';
+                    }
+                });
+
+            // Load YouTube Usage Patterns
+            fetch('/api/youtube-usage')
+                .then(response => response.json())
+                .then(data => {
+                    // Aggregate by hour
+                    const hourlyData = {};
+                    data.patterns.forEach(pattern => {
+                        if (!hourlyData[pattern.hour]) {
+                            hourlyData[pattern.hour] = { queries: 0, streams: 0 };
+                        }
+                        hourlyData[pattern.hour].queries += pattern.queries;
+                        hourlyData[pattern.hour].streams += pattern.video_streams;
+                    });
+
+                    const hours = Object.keys(hourlyData).sort((a, b) => a - b);
+                    const queries = hours.map(h => hourlyData[h].queries);
+                    const streams = hours.map(h => hourlyData[h].streams);
+
+                    const ctx = document.getElementById('youtubeChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: hours.map(h => `${h}:00`),
+                            datasets: [
+                                {
+                                    label: 'Total Queries',
+                                    data: queries,
+                                    backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                                    borderColor: 'rgba(102, 126, 234, 1)',
+                                    borderWidth: 1
+                                },
+                                {
+                                    label: 'Video Streams',
+                                    data: streams,
+                                    backgroundColor: 'rgba(255, 0, 0, 0.6)',
+                                    borderColor: 'rgba(255, 0, 0, 1)',
+                                    borderWidth: 1
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                });
+
+            // Load Google Background Activity
+            fetch('/api/google-background')
+                .then(response => response.json())
+                .then(data => {
+                    const totals = { background: 0, user_initiated: 0 };
+                    data.activity.forEach(item => {
+                        totals[item.type] += item.queries;
+                    });
+
+                    const total = totals.background + totals.user_initiated;
+                    const overheadPercent = (totals.background / total * 100).toFixed(1);
+
+                    let statsHtml = `
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-value">${total.toLocaleString()}</div>
+                                <div class="stat-label">Total Google Queries</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${totals.user_initiated.toLocaleString()}</div>
+                                <div class="stat-label">User-Initiated</div>
+                                <div class="stat-meta">${(totals.user_initiated / total * 100).toFixed(1)}%</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${totals.background.toLocaleString()}</div>
+                                <div class="stat-label">Background/Overhead</div>
+                                <div class="stat-meta">${overheadPercent}%</div>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('googleBackgroundStats').innerHTML = statsHtml;
+
+                    // Create background activity chart
+                    const ctx = document.getElementById('googleBackgroundChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['User-Initiated', 'Background/Overhead'],
+                            datasets: [{
+                                data: [totals.user_initiated, totals.background],
+                                backgroundColor: [
+                                    'rgba(76, 175, 80, 0.8)',
+                                    'rgba(255, 152, 0, 0.8)'
+                                ],
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom'
+                                }
+                            }
+                        }
+                    });
+                });
+        }
+    </script>
+
 </body>
 </html>
